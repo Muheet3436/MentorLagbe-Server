@@ -1,12 +1,17 @@
 {
-  "name": "server",
+  "name": "mentorlagbe-server",
   "version": "1.0.0",
-  "description": "",
+  "description": "MentorLagbe Express API",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node server.js",
-    "dev": "nodemon ./server.js"
+    "dev": "nodemon ./server.js",
+    "check": "node --check server.js && node --check src/db.js && node --check src/middleware.js && node --check src/routes/tuitions.js && node --check src/routes/applications.js && node --check src/routes/users.js && node --check src/routes/payments.js && node --check src/routes/upload.js && node --check src/routes/admin.js",
+    "seed": "node src/seed.js --confirm",
+    "make-admin": "node src/make-admin.js"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "keywords": [],
   "author": "",
