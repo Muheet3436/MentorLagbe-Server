@@ -41,18 +41,36 @@ async function connectDB() {
   console.log("MongoDB Connection: Successful");
 }
 
+const VALID_ROLES = ["student", "tutor", "admin"];
+
 // Sync BetterAuth identity doc into the application `users` collection.
-// Existing trusted fields on `users` (role/plan/bookmarks) are never overwritten by BA data.
+// Role resolution (existing records): NEVER auto-downgrade. An authoritative
+// promotion recorded in EITHER collection (manual DB operation or trusted
+// script) wins: admin > tutor > student. The BA `update-user` endpoint cannot
+// change role/plan (stripped in the Next route handler), so a higher BA role
+// here can only come from an authorized database operation.
+// First-ever sync (no app record yet): BA admin is never trusted; only
+// student/tutor from the validated signup are honored.
 async function syncAppUser(baUser) {
   if (!baUser?.email) return null;
   const existing = await usersCollection.findOne({ email: baUser.email });
-  const baRole = ["student", "tutor"].includes(baUser.role) ? baUser.role : "student";
+  const appRole = VALID_ROLES.includes(existing?.role) ? existing.role : null;
+  const baRole = VALID_ROLES.includes(baUser.role) ? baUser.role : null;
+  let resolvedRole;
+  if (existing) {
+    resolvedRole =
+      appRole === "admin" || baRole === "admin" ? "admin"
+      : appRole === "tutor" || baRole === "tutor" ? "tutor"
+      : appRole || baRole || "student";
+  } else {
+    resolvedRole = baRole === "tutor" ? "tutor" : "student";
+  }
   const now = new Date();
   const doc = {
     email: baUser.email,
     name: baUser.name || existing?.name || "",
     image: baUser.image || existing?.image || "",
-    role: existing?.role || baRole,
+    role: resolvedRole,
     phone: existing?.phone || baUser.phone || "",
     bio: existing?.bio || baUser.bio || "",
     plan: existing?.plan === "pro" ? "pro" : "free",
@@ -71,6 +89,9 @@ async function syncAppUser(baUser) {
   }
   const _id = baUser._id instanceof ObjectId ? baUser._id : new ObjectId();
   await usersCollection.insertOne({ _id, ...doc });
+  if (baUser.role !== doc.role || baUser.plan !== doc.plan) {
+    await baUsersCollection.updateOne({ email: baUser.email }, { $set: { role: doc.role, plan: doc.plan } });
+  }
   return { _id, ...doc };
 }
 
