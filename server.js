@@ -1,4 +1,9 @@
 require("dotenv").config();
+
+// Warn (names only, never values) about missing optional configuration.
+for (const key of ["STRIPE_TUTOR_PRICE_ID", "STRIPE_STUDENT_PRICE_ID", "STRIPE_WEBHOOK_SECRET", "IMGBB_API_KEY", "CLIENT_ORIGIN"]) {
+  if (!process.env[key]) console.warn(`Warning: ${key} is not set; related features will be unavailable.`);
+}
 const express = require("express");
 const cors = require("cors");
 const db = require("./src/db");
@@ -37,6 +42,16 @@ app.use((error, req, res, next) => {
 
 db.connectDB()
   .then(() => {
-    app.listen(PORT, () => console.log(`MentorLagbe Server running at http://localhost:${PORT}`));
+    const httpServer = app.listen(PORT, () => console.log(`MentorLagbe Server running at http://localhost:${PORT}`));
+    const shutdown = (signal) => {
+      console.log(`${signal} received, shutting down...`);
+      httpServer.close(async () => {
+        try { await db.client.close(); } catch { /* already closed */ }
+        process.exit(0);
+      });
+      setTimeout(() => process.exit(1), 10000).unref();
+    };
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
+    process.on("SIGINT", () => shutdown("SIGINT"));
   })
   .catch((error) => { console.error("Server startup failed:", error); process.exit(1); });
