@@ -72,6 +72,8 @@ Admin: `GET /api/admin/stats`, `GET /api/admin/users`, `PATCH /api/admin/users/:
 - `node src/seed.js --confirm` — development-only seed data (12 approved tuitions,
   seed tutor/student profiles, sample applications). Refuses in production.
 - `node src/make-admin.js user@example.com` — promote a registered user to admin.
+- `node src/assign-role.js user@example.com student|tutor|admin` — safely (re)assign a role to an existing account in both the BetterAuth and app user records (also normalizes legacy docs missing phone/bio).
+- `node src/audit-users.js` — read-only report of missing/invalid roles/plans across both user collections.
 
 ## Stripe
 

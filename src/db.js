@@ -62,6 +62,11 @@ async function syncAppUser(baUser) {
   };
   if (existing) {
     await usersCollection.updateOne({ _id: existing._id }, { $set: doc });
+    // Self-heal: trusted app role/plan win over any divergent BetterAuth value
+    // (e.g. a direct BA update-user attempt). Rewrite the BA doc to match.
+    if (baUser.role !== doc.role || baUser.plan !== doc.plan) {
+      await baUsersCollection.updateOne({ email: baUser.email }, { $set: { role: doc.role, plan: doc.plan } });
+    }
     return { ...existing, ...doc, _id: existing._id };
   }
   const _id = baUser._id instanceof ObjectId ? baUser._id : new ObjectId();
