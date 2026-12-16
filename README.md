@@ -16,7 +16,7 @@ npm start              # or npm run dev (nodemon)
 | Variable | Purpose |
 |---|---|
 | `PORT` | Server port (default 5000) |
-| `DB_NAME` | MongoDB database (existing deployment: `booknook`) |
+| `DB_NAME` | Must be `mentorlagbe` (app fails fast otherwise) |
 | `MONGODB_URI` | MongoDB Atlas connection string |
 | `BETTER_AUTH_SECRET` | Must match the client BetterAuth secret |
 | `BETTER_AUTH_URL` | Public client URL — JWTs are verified against its JWKS endpoint |

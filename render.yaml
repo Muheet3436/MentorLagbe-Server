@@ -16,7 +16,7 @@ services:
       - key: MONGODB_URI
         sync: false
       - key: DB_NAME
-        value: booknook
+        value: mentorlagbe
       - key: BETTER_AUTH_SECRET
         sync: false
       - key: BETTER_AUTH_URL

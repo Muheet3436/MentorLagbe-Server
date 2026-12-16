@@ -1,5 +1,11 @@
 const { MongoClient, ObjectId } = require("mongodb");
 
+// MentorLagbe must always use the `mentorlagbe` database (never the legacy `booknook` DB).
+const DB_NAME = process.env.DB_NAME || "mentorlagbe";
+if (DB_NAME !== "mentorlagbe") {
+  throw new Error(`Invalid DB_NAME "${DB_NAME}": MentorLagbe requires DB_NAME=mentorlagbe.`);
+}
+
 const client = new MongoClient(process.env.MONGODB_URI);
 let db;
 let usersCollection, baUsersCollection, tuitionsCollection, applicationsCollection, paymentsCollection;
@@ -7,7 +13,7 @@ let usersCollection, baUsersCollection, tuitionsCollection, applicationsCollecti
 async function connectDB() {
   if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is missing from .env");
   await client.connect();
-  db = client.db(process.env.DB_NAME || "booknook");
+  db = client.db(DB_NAME);
   usersCollection = db.collection("users");
   // BetterAuth mongo-adapter internal collection (identity/auth only).
   baUsersCollection = db.collection("user");
@@ -30,7 +36,9 @@ async function connectDB() {
   await usersCollection.createIndex({ role: 1 });
   try { await paymentsCollection.createIndex({ stripeSessionId: 1 }, { unique: true, sparse: true }); } catch (e) { console.warn(e.message); }
   try { await paymentsCollection.createIndex({ transactionId: 1 }, { unique: true, sparse: true }); } catch (e) { console.warn(e.message); }
-  console.log("MongoDB Connected Successfully");
+  console.log("Application: MentorLagbe");
+  console.log(`Connected Database: ${DB_NAME}`);
+  console.log("MongoDB Connection: Successful");
 }
 
 // Sync BetterAuth identity doc into the application `users` collection.
