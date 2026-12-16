@@ -1,0 +1,35 @@
+# Optional Render blueprint for the MentorLagbe Express API (this repo IS the server).
+# Apply it from the repo root, or set the same fields manually in the dashboard.
+services:
+  - type: web
+    name: mentorlagbe-server
+    runtime: node
+    rootDir: .
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      # Set these in the Render dashboard (never commit secrets):
+      - key: MONGODB_URI
+        sync: false
+      - key: DB_NAME
+        value: booknook
+      - key: BETTER_AUTH_SECRET
+        sync: false
+      - key: BETTER_AUTH_URL
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_TUTOR_PRICE_ID
+        sync: false
+      - key: STRIPE_STUDENT_PRICE_ID
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: IMGBB_API_KEY
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false
