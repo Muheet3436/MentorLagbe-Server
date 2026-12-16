@@ -1,0 +1,81 @@
+const { MongoClient, ObjectId } = require("mongodb");
+
+const client = new MongoClient(process.env.MONGODB_URI);
+let db;
+let usersCollection, baUsersCollection, tuitionsCollection, applicationsCollection, paymentsCollection;
+
+async function connectDB() {
+  if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is missing from .env");
+  await client.connect();
+  db = client.db(process.env.DB_NAME || "booknook");
+  usersCollection = db.collection("users");
+  // BetterAuth mongo-adapter internal collection (identity/auth only).
+  baUsersCollection = db.collection("user");
+  tuitionsCollection = db.collection("tuitions");
+  applicationsCollection = db.collection("applications");
+  paymentsCollection = db.collection("payments");
+
+  await tuitionsCollection.createIndex({ approvalStatus: 1, isActive: 1, createdAt: -1 });
+  await tuitionsCollection.createIndex({ tutorEmail: 1, createdAt: -1 });
+  await tuitionsCollection.createIndex({ subject: 1, classLevel: 1, mode: 1 });
+  try {
+    await applicationsCollection.createIndex(
+      { tuitionId: 1, studentEmail: 1 },
+      { unique: true, name: "unique_application_per_student_tuition" }
+    );
+  } catch (e) { console.warn("Application unique index warning:", e.message); }
+  await applicationsCollection.createIndex({ studentEmail: 1, appliedAt: -1 });
+  await applicationsCollection.createIndex({ tutorEmail: 1, appliedAt: -1 });
+  await usersCollection.createIndex({ email: 1 }, { unique: true, sparse: true });
+  await usersCollection.createIndex({ role: 1 });
+  try { await paymentsCollection.createIndex({ stripeSessionId: 1 }, { unique: true, sparse: true }); } catch (e) { console.warn(e.message); }
+  try { await paymentsCollection.createIndex({ transactionId: 1 }, { unique: true, sparse: true }); } catch (e) { console.warn(e.message); }
+  console.log("MongoDB Connected Successfully");
+}
+
+// Sync BetterAuth identity doc into the application `users` collection.
+// Existing trusted fields on `users` (role/plan/bookmarks) are never overwritten by BA data.
+async function syncAppUser(baUser) {
+  if (!baUser?.email) return null;
+  const existing = await usersCollection.findOne({ email: baUser.email });
+  const baRole = ["student", "tutor"].includes(baUser.role) ? baUser.role : "student";
+  const now = new Date();
+  const doc = {
+    email: baUser.email,
+    name: baUser.name || existing?.name || "",
+    image: baUser.image || existing?.image || "",
+    role: existing?.role || baRole,
+    phone: existing?.phone || baUser.phone || "",
+    bio: existing?.bio || baUser.bio || "",
+    plan: existing?.plan === "pro" ? "pro" : "free",
+    bookmarkedTuitionIds: existing?.bookmarkedTuitionIds || [],
+    createdAt: existing?.createdAt || baUser.createdAt || now,
+    updatedAt: now,
+  };
+  if (existing) {
+    await usersCollection.updateOne({ _id: existing._id }, { $set: doc });
+    return { ...existing, ...doc, _id: existing._id };
+  }
+  const _id = baUser._id instanceof ObjectId ? baUser._id : new ObjectId();
+  await usersCollection.insertOne({ _id, ...doc });
+  return { _id, ...doc };
+}
+
+// Write trusted changes (role/plan/profile) to both BA user and app users.
+async function updateUserEverywhere(email, fields) {
+  await usersCollection.updateOne({ email }, { $set: { ...fields, updatedAt: new Date() } }, { upsert: true });
+  const baFields = {};
+  for (const k of ["name", "image", "role", "plan", "phone", "bio"]) if (k in fields) baFields[k] = fields[k];
+  if (Object.keys(baFields).length) await baUsersCollection.updateOne({ email }, { $set: baFields });
+}
+
+module.exports = {
+  connectDB, client, ObjectId,
+  syncAppUser, updateUserEverywhere,
+  get users() { return usersCollection; },
+  get baUsers() { return baUsersCollection; },
+  get tuitions() { return tuitionsCollection; },
+  get applications() { return applicationsCollection; },
+  get payments() { return paymentsCollection; },
+  get db() { return db; },
+};
