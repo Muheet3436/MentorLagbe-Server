@@ -58,16 +58,36 @@ router.get("/admin/tuitions", verifyAdmin, async (req, res) => {
   } catch (e) { console.error(e); errorResponse(res, 500, "Failed to fetch tuitions."); }
 });
 
-async function setApproval(req, res, status) {
+async function setApproval(req, res, { toStatus, fromStatuses, label }) {
   try {
     if (!isValidId(req.params.id)) return errorResponse(res, 400, "Invalid tuition ID.");
-    const r = await db.tuitions.updateOne({ _id: new ObjectId(req.params.id) }, { $set: { approvalStatus: status } });
-    if (!r.matchedCount) return errorResponse(res, 404, "Tuition not found.");
-    ok(res, { message: `Tuition ${status} successfully.` });
+    const tuition = await db.tuitions.findOne({ _id: new ObjectId(req.params.id) });
+    if (!tuition) return errorResponse(res, 404, "Tuition not found.");
+    if (fromStatuses && !fromStatuses.includes(tuition.approvalStatus)) {
+      return errorResponse(res, 409, `Cannot ${label} a tuition that is currently ${tuition.approvalStatus}.`);
+    }
+    await db.tuitions.updateOne(
+      { _id: tuition._id },
+      { $set: { approvalStatus: toStatus, updatedAt: new Date() } }
+    );
+    ok(res, { message: `Tuition ${label}d successfully.` });
   } catch (e) { console.error(e); errorResponse(res, 500, "Failed to update tuition status."); }
 }
-router.post("/admin/tuitions/:id/approve", verifyAdmin, (req, res) => setApproval(req, res, "approved"));
-router.post("/admin/tuitions/:id/reject", verifyAdmin, (req, res) => setApproval(req, res, "rejected"));
+router.post("/admin/tuitions/:id/approve", verifyAdmin, (req, res) => setApproval(req, res, { toStatus: "approved", fromStatuses: ["pending", "rejected"], label: "approve" }));
+router.post("/admin/tuitions/:id/reject", verifyAdmin, (req, res) => setApproval(req, res, { toStatus: "rejected", fromStatuses: ["pending", "approved"], label: "reject" }));
+router.post("/admin/tuitions/:id/revoke", verifyAdmin, (req, res) => setApproval(req, res, { toStatus: "rejected", fromStatuses: ["approved"], label: "revoke" }));
+router.post("/admin/tuitions/:id/reinstate", verifyAdmin, (req, res) => setApproval(req, res, { toStatus: "approved", fromStatuses: ["rejected"], label: "reinstate" }));
+
+router.post("/admin/tuitions/:id/reopen", verifyAdmin, async (req, res) => {
+  try {
+    if (!isValidId(req.params.id)) return errorResponse(res, 400, "Invalid tuition ID.");
+    const tuition = await db.tuitions.findOne({ _id: new ObjectId(req.params.id) });
+    if (!tuition) return errorResponse(res, 404, "Tuition not found.");
+    if (tuition.isActive) return errorResponse(res, 409, "Tuition is already active.");
+    await db.tuitions.updateOne({ _id: tuition._id }, { $set: { isActive: true, updatedAt: new Date() } });
+    ok(res, { message: "Tuition reopened successfully." });
+  } catch (e) { console.error(e); errorResponse(res, 500, "Failed to reopen tuition."); }
+});
 
 router.get("/admin/transactions", verifyAdmin, async (req, res) => {
   try {

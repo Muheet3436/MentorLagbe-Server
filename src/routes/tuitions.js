@@ -112,7 +112,7 @@ router.post("/tuitions", verifyTutor, async (req, res) => {
     const doc = {
       ...value, bannerImage: value.bannerImage || "",
       tutorName: req.appUser.name, tutorEmail: req.appUser.email,
-      approvalStatus: "pending", isActive: true, reviews: [], createdAt: new Date(),
+      approvalStatus: "pending", isActive: true, reviews: [], createdAt: new Date(), updatedAt: new Date(),
     };
     const r = await db.tuitions.insertOne(doc);
     ok(res, { message: "Tuition submitted for approval.", tuition: { ...doc, _id: r.insertedId } }, 201);
@@ -136,6 +136,7 @@ async function updateTuition(req, res) {
     if (!Object.keys(value).length) return errorResponse(res, 400, "No valid update information provided.");
     const listingChanged = ["title","subject","classLevel","mode","location","monthlyFee","daysPerWeek","description","bannerImage"].some((k) => k in value && String(value[k]) !== String(tuition[k] ?? ""));
     if (listingChanged && tuition.approvalStatus !== "pending") value.approvalStatus = "pending";
+    value.updatedAt = new Date();
     await db.tuitions.updateOne({ _id: tuition._id }, { $set: value });
     ok(res, { message: listingChanged ? "Tuition updated and sent for re-approval." : "Tuition updated successfully." });
   } catch (e) { console.error(e); errorResponse(res, 500, "Failed to update tuition."); }
