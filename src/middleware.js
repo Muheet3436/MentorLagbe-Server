@@ -2,8 +2,36 @@ const db = require("./db");
 const { errorResponse } = require("./utils");
 
 const AUTH_BASE_URL = (process.env.BETTER_AUTH_URL || "http://localhost:3000").trim().replace(/\/+$/, "").replace(/\/api\/auth$/, "");
-const JWKS_URL = `${AUTH_BASE_URL}/api/auth/jwks`;
-let joseModule, JWKS;
+// Trusted issuers: the configured auth origin plus the known production
+// client origin. Tokens are only ever minted by these origins (keys fetched
+// from their own /api/auth/jwks), so accepting either protects against
+// BETTER_AUTH_URL drift between the two Vercel projects breaking every
+// fresh login (the classic "works in my old browser session, 401 in
+// incognito" failure: stale tokens minted under the matching issuer pass,
+// freshly minted ones do not).
+const PROD_CLIENT_ORIGIN = "https://mentor-lagbe-client-zeta.vercel.app";
+const TRUSTED_ISSUERS = [...new Set([AUTH_BASE_URL, PROD_CLIENT_ORIGIN])];
+let joseModule;
+const jwksByIssuer = new Map();
+
+async function verifyJwtForIssuers(token) {
+  if (!joseModule) joseModule = await import("jose");
+  let lastError;
+  for (const issuer of TRUSTED_ISSUERS) {
+    if (!jwksByIssuer.has(issuer)) {
+      jwksByIssuer.set(issuer, joseModule.createRemoteJWKSet(new URL(`${issuer}/api/auth/jwks`)));
+    }
+    try {
+      const { payload } = await joseModule.jwtVerify(token, jwksByIssuer.get(issuer), {
+        issuer, audience: issuer, algorithms: ["EdDSA"],
+      });
+      return payload;
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError;
+}
 
 async function verifyToken(req, res, next) {
   try {
@@ -11,13 +39,7 @@ async function verifyToken(req, res, next) {
     if (!authHeader || !authHeader.startsWith("Bearer ")) return errorResponse(res, 401, "JWT token is required. Please login.");
     const token = authHeader.substring(7).trim();
     if (!token) return errorResponse(res, 401, "JWT token is missing.");
-    if (!joseModule) {
-      joseModule = await import("jose");
-      JWKS = joseModule.createRemoteJWKSet(new URL(JWKS_URL));
-    }
-    const { payload } = await joseModule.jwtVerify(token, JWKS, {
-      issuer: AUTH_BASE_URL, audience: AUTH_BASE_URL, algorithms: ["EdDSA"],
-    });
+    const payload = await verifyJwtForIssuers(token);
     const email = typeof payload.email === "string" ? payload.email : null;
     if (!email) return errorResponse(res, 401, "JWT does not contain a valid user email.");
 
