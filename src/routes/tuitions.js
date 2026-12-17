@@ -28,7 +28,7 @@ function buildFilter(query, base = {}) {
     const rx = { $regex: escapeRegex(search), $options: "i" };
     filter.$or = [{ title: rx }, { subject: rx }];
   }
-  if (query.subject) filter.subject = query.subject;
+  if (query.subject) filter.subject = { $regex: `^${escapeRegex(query.subject.trim())}$`, $options: "i" };
   if (query.classLevel) filter.classLevel = query.classLevel;
   if (query.mode) filter.mode = query.mode;
   return filter;
