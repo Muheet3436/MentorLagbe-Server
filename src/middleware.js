@@ -1,7 +1,7 @@
 const db = require("./db");
 const { errorResponse } = require("./utils");
 
-const AUTH_BASE_URL = (process.env.BETTER_AUTH_URL || "http://localhost:3000").trim().replace(/\/+$/, "");
+const AUTH_BASE_URL = (process.env.BETTER_AUTH_URL || "http://localhost:3000").trim().replace(/\/+$/, "").replace(/\/api\/auth$/, "");
 const JWKS_URL = `${AUTH_BASE_URL}/api/auth/jwks`;
 let joseModule, JWKS;
 
