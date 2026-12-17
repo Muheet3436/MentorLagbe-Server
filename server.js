@@ -10,16 +10,27 @@ const db = require("./src/db");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const allowedOrigins = (process.env.CLIENT_ORIGIN || process.env.CLIENT_URL || "http://localhost:3000")
-  .split(",").map((o) => o.trim()).filter(Boolean);
+// Built-in defaults keep local dev and production working even if the
+// CLIENT_ORIGIN env var is missing/misconfigured on the host; env values add.
+const allowedOrigins = [...new Set([
+  "http://localhost:3000",
+  "https://mentor-lagbe-client-zeta.vercel.app",
+  ...(process.env.CLIENT_ORIGIN || process.env.CLIENT_URL || "").split(",").map((o) => o.trim()).filter(Boolean),
+])];
 
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-    callback(new Error("Not allowed by CORS"));
-  },
+const corsOptions = {
+  // Disallowed origins: proceed WITHOUT CORS headers (callback(null, false))
+  // instead of erroring — an error here produced a 500 with no
+  // Access-Control-Allow-Origin header, which browsers report as a CORS
+  // failure on every request, including preflight.
+  origin: (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)),
   credentials: true,
-}));
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+};
+app.use(cors(corsOptions));
+// Explicit preflight handling before any router/auth middleware.
+app.options(/.*/, cors(corsOptions));
 
 // Payments router first: its webhook route uses a raw body parser before JSON parsing.
 app.use("/api", require("./src/routes/payments"));
