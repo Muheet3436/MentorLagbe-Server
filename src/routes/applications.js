@@ -83,6 +83,18 @@ router.get("/applications/tutor", verifyTutor, async (req, res) => {
   } catch (e) { console.error(e); errorResponse(res, 500, "Failed to fetch applicants."); }
 });
 
+// Tutor: remove an accepted student from their tuition batch only
+// (account stays active; the application record is withdrawn).
+router.delete("/applications/tutor/:id", verifyTutor, async (req, res) => {
+  try {
+    if (!isValidId(req.params.id)) return errorResponse(res, 400, "Invalid application ID.");
+    const app = await db.applications.findOne({ _id: new ObjectId(req.params.id), tutorEmail: req.appUser.email, status: "accepted" });
+    if (!app) return errorResponse(res, 404, "Accepted application not found for your tuition.");
+    await db.applications.deleteOne({ _id: app._id });
+    ok(res, { message: "Student removed from this tuition batch." });
+  } catch (e) { console.error(e); errorResponse(res, 500, "Failed to remove student from tuition."); }
+});
+
 // Tutor: accept/reject applicant (own tuition only)
 router.patch("/applications/:id/status", verifyTutor, async (req, res) => {
   try {

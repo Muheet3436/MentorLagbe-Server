@@ -25,6 +25,9 @@ async function verifyToken(req, res, next) {
     if (!baUser) return errorResponse(res, 401, "User account not found. Please login again.");
     const appUser = await db.syncAppUser(baUser);
 
+    if (appUser.isDisabled === true) {
+      return errorResponse(res, 403, "This account has been disabled. Contact the administrator.");
+    }
     req.user = { id: appUser._id, email, name: appUser.name || payload.name || "" };
     req.appUser = appUser;
     req.dbUser = appUser;

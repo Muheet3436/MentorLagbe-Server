@@ -37,7 +37,7 @@ async function activateFromSession(session) {
     userEmail: email, userName: user.name || "", userRole: role,
     planName: PLANS[role].planName, amount: amountTotal, currency,
     transactionId: session.payment_intent || session.id,
-    stripeSessionId: session.id, paymentStatus: "paid", paidAt: new Date(),
+    stripeSessionId: session.id, stripeSubscriptionId: session.subscription || null, paymentStatus: "paid", paidAt: new Date(),
   };
   try {
     const r = await db.payments.insertOne(payment);

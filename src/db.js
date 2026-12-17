@@ -96,6 +96,8 @@ async function syncAppUser(baUser) {
     bio: existing?.bio || baUser.bio || "",
     plan: existing?.plan === "pro" ? "pro" : "free",
     bookmarkedTuitionIds: existing?.bookmarkedTuitionIds || [],
+    isDisabled: existing?.isDisabled === true,
+    disabledAt: existing?.disabledAt || null,
     roleConfirmed,
     createdAt: existing?.createdAt || baUser.createdAt || now,
     updatedAt: now,
@@ -121,7 +123,7 @@ async function syncAppUser(baUser) {
 async function updateUserEverywhere(email, fields) {
   await usersCollection.updateOne({ email }, { $set: { ...fields, updatedAt: new Date() } }, { upsert: true });
   const baFields = {};
-  for (const k of ["name", "image", "role", "plan", "phone", "bio"]) if (k in fields) baFields[k] = fields[k];
+  for (const k of ["name", "image", "role", "plan", "phone", "bio", "isDisabled"]) if (k in fields) baFields[k] = fields[k];
   if (Object.keys(baFields).length) await baUsersCollection.updateOne({ email }, { $set: baFields });
 }
 

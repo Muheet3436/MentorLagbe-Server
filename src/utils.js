@@ -21,6 +21,7 @@ function publicUser(u) {
     plan: u.plan === "pro" ? "pro" : "free",
     bookmarkedTuitionIds: u.bookmarkedTuitionIds || [],
     roleConfirmed: u.roleConfirmed !== false,
+    isDisabled: u.isDisabled === true,
     createdAt: u.createdAt,
   };
 }

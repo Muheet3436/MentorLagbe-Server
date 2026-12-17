@@ -12,8 +12,8 @@ router.get("/public/stats", async (req, res) => {
   try {
     const [tuitions, tutors, students, payments] = await Promise.all([
       db.tuitions.countDocuments({ approvalStatus: "approved", isActive: true }),
-      db.users.countDocuments({ role: "tutor" }),
-      db.users.countDocuments({ role: "student" }),
+      db.users.countDocuments({ role: "tutor", isDisabled: { $ne: true } }),
+      db.users.countDocuments({ role: "student", isDisabled: { $ne: true } }),
       db.payments.find({ paymentStatus: "paid" }).toArray(),
     ]);
     const revenue = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
