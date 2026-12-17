@@ -20,6 +20,7 @@ function publicUser(u) {
     role: u.role || "student", phone: u.phone || "", bio: u.bio || "",
     plan: u.plan === "pro" ? "pro" : "free",
     bookmarkedTuitionIds: u.bookmarkedTuitionIds || [],
+    roleConfirmed: u.roleConfirmed !== false,
     createdAt: u.createdAt,
   };
 }

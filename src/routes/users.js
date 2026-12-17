@@ -29,6 +29,22 @@ router.patch("/me", verifyToken, async (req, res) => {
   } catch (e) { console.error(e); errorResponse(res, 500, "Failed to update profile."); }
 });
 
+// Google-first-time onboarding: an authenticated Google-only user whose role
+// is not yet confirmed picks Student or Tutor exactly once. Admin is never
+// assignable here, and confirmed users cannot use this to change roles.
+router.post("/me/onboarding", verifyToken, async (req, res) => {
+  try {
+    const role = req.body?.role;
+    if (!["student", "tutor"].includes(role)) return errorResponse(res, 400, "Role must be student or tutor.");
+    const fresh = await db.users.findOne({ email: req.appUser.email });
+    if (fresh?.roleConfirmed !== false) return errorResponse(res, 409, "Your account role is already confirmed.");
+    await db.updateUserEverywhere(req.appUser.email, { role });
+    await db.users.updateOne({ email: req.appUser.email }, { $set: { roleConfirmed: true, updatedAt: new Date() } });
+    const user = await db.users.findOne({ email: req.appUser.email });
+    ok(res, { message: "Welcome to MentorLagbe.", user: publicUser(user) });
+  } catch (e) { console.error(e); errorResponse(res, 500, "Failed to confirm your role."); }
+});
+
 // Bookmarks (stored on users doc; no separate collection)
 router.post("/bookmarks", verifyStudent, async (req, res) => {
   try {

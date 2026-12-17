@@ -8,7 +8,7 @@ if (DB_NAME !== "mentorlagbe") {
 
 const client = new MongoClient(process.env.MONGODB_URI);
 let db;
-let usersCollection, baUsersCollection, tuitionsCollection, applicationsCollection, paymentsCollection;
+let usersCollection, baUsersCollection, accountsCollection, tuitionsCollection, applicationsCollection, paymentsCollection;
 
 async function connectDB() {
   if (!process.env.MONGODB_URI) throw new Error("MONGODB_URI is missing from .env");
@@ -17,6 +17,7 @@ async function connectDB() {
   usersCollection = db.collection("users");
   // BetterAuth mongo-adapter internal collection (identity/auth only).
   baUsersCollection = db.collection("user");
+  accountsCollection = db.collection("account");
   tuitionsCollection = db.collection("tuitions");
   applicationsCollection = db.collection("applications");
   paymentsCollection = db.collection("payments");
@@ -65,6 +66,26 @@ async function syncAppUser(baUser) {
   } else {
     resolvedRole = baRole === "tutor" ? "tutor" : "student";
   }
+  // Role confirmation (Google onboarding): email/password signups chose a role
+  // at registration (confirmed). Google-only accounts must pick Student/Tutor
+  // on the onboarding page before their role is confirmed. Admins are always
+  // confirmed (promoted only via trusted backend operations).
+  let roleConfirmed;
+  if (existing?.roleConfirmed === true || resolvedRole === "admin") {
+    roleConfirmed = true;
+  } else if (existing?.roleConfirmed === false) {
+    roleConfirmed = false;
+  } else if (accountsCollection && baUser._id) {
+    const accts = await accountsCollection
+      .find({ userId: { $in: [baUser._id.toString(), baUser._id] } })
+      .project({ providerId: 1 })
+      .toArray()
+      .catch(() => []);
+    const providers = accts.map((a) => a.providerId);
+    roleConfirmed = !(providers.includes("google") && !providers.includes("credential"));
+  } else {
+    roleConfirmed = true;
+  }
   const now = new Date();
   const doc = {
     email: baUser.email,
@@ -75,6 +96,7 @@ async function syncAppUser(baUser) {
     bio: existing?.bio || baUser.bio || "",
     plan: existing?.plan === "pro" ? "pro" : "free",
     bookmarkedTuitionIds: existing?.bookmarkedTuitionIds || [],
+    roleConfirmed,
     createdAt: existing?.createdAt || baUser.createdAt || now,
     updatedAt: now,
   };
@@ -108,6 +130,7 @@ module.exports = {
   syncAppUser, updateUserEverywhere,
   get users() { return usersCollection; },
   get baUsers() { return baUsersCollection; },
+  get accounts() { return accountsCollection; },
   get tuitions() { return tuitionsCollection; },
   get applications() { return applicationsCollection; },
   get payments() { return paymentsCollection; },
